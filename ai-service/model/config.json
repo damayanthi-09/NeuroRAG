@@ -1,0 +1,33 @@
+{
+  "version": "v1",
+  "config_name": "F. current best",
+  "checkpoint": "encoder_v1.pt",
+  "seed": 0,
+  "text_dim": 768,
+  "n_channels": 105,
+  "target_length": 512,
+  "model_hparams": {
+    "d": 128,
+    "heads": 4,
+    "layers": 2,
+    "drop": 0.2,
+    "n_dom": 2
+  },
+  "use_ea": false,
+  "use_whiten": true,
+  "target": "bart",
+  "train": {
+    "whiten": true,
+    "alpha": 0.3,
+    "augment_on": true,
+    "lam_dom": 0.5,
+    "epochs": 60,
+    "xsubj": 0.0,
+    "pairs": false
+  },
+  "domains": [
+    "movie_review",
+    "wikipedia"
+  ],
+  "n_params": 721666
+}
