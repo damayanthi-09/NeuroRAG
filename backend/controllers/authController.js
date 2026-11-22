@@ -1,0 +1,172 @@
+const jwt = require("jsonwebtoken");
+const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
+const User = require("../models/User");
+const Otp = require("../models/Otp");
+
+const OTP_EXPIRY_MINUTES = 5;
+const MAX_OTP_ATTEMPTS = 5;
+
+const sendError = (res, status, code, message) =>
+  res.status(status).json({ success: false, code, message });
+
+exports.register = async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+
+    if (!name || !email || !password) {
+      return sendError(res, 400, "MISSING_FIELDS", "Name, email and password are required.");
+    }
+    if (password.length < 8) {
+      return sendError(res, 400, "WEAK_PASSWORD", "Password must be at least 8 characters.");
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    let user = await User.findOne({ email: cleanEmail });
+
+    if (user && user.isVerified) {
+      return sendError(res, 409, "EMAIL_EXISTS", "An account with this email already exists.");
+    }
+
+    if (user) {
+      // Account started earlier but never verified: update it and send a new code
+      user.name = name.trim();
+      user.passwordHash = passwordHash;
+      await user.save();
+    } else {
+      user = await User.create({ name, email: cleanEmail, passwordHash });
+    }
+
+    // Create a 6-digit OTP, store only its hash
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const otpHash = await bcrypt.hash(otp, 10);
+
+    await Otp.deleteMany({ email: cleanEmail, purpose: "signup" });
+    await Otp.create({
+      email: cleanEmail,
+      otpHash,
+      purpose: "signup",
+      expiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
+    });
+
+    // DEV ONLY: show the OTP until email sending is added
+     const showOtp = process.env.DEV_SHOW_OTP === "true";
+    if (showOtp) {
+      console.log(`[DEV] OTP for ${cleanEmail}: ${otp}`);
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: "Account created. Enter the OTP sent to your email to verify.",
+      ...(showOtp && { devOtp: otp }),
+    });
+  } catch (error) {
+    console.error("Register error:", error.message);
+    return sendError(res, 500, "SERVER_ERROR", "Something went wrong. Please try again.");
+  }
+};
+exports.verifyOtp = async (req, res) => {
+  try {
+    const { email, otp } = req.body;
+
+    if (!email || !otp) {
+      return sendError(res, 400, "MISSING_FIELDS", "Email and OTP are required.");
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const record = await Otp.findOne({ email: cleanEmail, purpose: "signup" });
+
+    if (!record || record.expiresAt < new Date()) {
+      if (record) await record.deleteOne();
+      return sendError(res, 400, "OTP_EXPIRED", "OTP has expired. Please register again to get a new one.");
+    }
+
+    if (record.attempts >= MAX_OTP_ATTEMPTS) {
+      await record.deleteOne();
+      return sendError(res, 429, "TOO_MANY_ATTEMPTS", "Too many wrong attempts. Please register again.");
+    }
+
+    const isMatch = await bcrypt.compare(String(otp), record.otpHash);
+    if (!isMatch) {
+      record.attempts += 1;
+      await record.save();
+      return sendError(res, 400, "INVALID_OTP", "Incorrect OTP.");
+    }
+
+    const user = await User.findOneAndUpdate(
+      { email: cleanEmail },
+      { isVerified: true },
+      { new: true }
+    );
+    if (!user) {
+      return sendError(res, 404, "USER_NOT_FOUND", "No account found for this email.");
+    }
+
+    await record.deleteOne();
+
+    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: "7d" });
+    res.cookie("token", token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Account verified.",
+      user: { id: user._id, name: user.name, email: user.email },
+    });
+  } catch (error) {
+    console.error("Verify OTP error:", error.message);
+    return sendError(res, 500, "SERVER_ERROR", "Something went wrong. Please try again.");
+  }
+};
+exports.login = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return sendError(res, 400, "MISSING_FIELDS", "Email and password are required.");
+    }
+
+    const user = await User.findOne({ email: email.toLowerCase().trim() });
+
+    // Same message for wrong email and wrong password, so nobody can guess which emails exist
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+      return sendError(res, 401, "INVALID_CREDENTIALS", "Incorrect email or password.");
+    }
+
+    if (!user.isVerified) {
+      return sendError(res, 403, "NOT_VERIFIED", "Please verify your email with the OTP first.");
+    }
+
+    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: "7d" });
+    res.cookie("token", token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Logged in.",
+      user: { id: user._id, name: user.name, email: user.email },
+    });
+  } catch (error) {
+    console.error("Login error:", error.message);
+    return sendError(res, 500, "SERVER_ERROR", "Something went wrong. Please try again.");
+  }
+};
+
+exports.logout = (req, res) => {
+  res.clearCookie("token", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  });
+  return res.status(200).json({ success: true, message: "Logged out." });
+};
