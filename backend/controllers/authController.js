@@ -98,7 +98,7 @@ exports.verifyOtp = async (req, res) => {
     const user = await User.findOneAndUpdate(
       { email: cleanEmail },
       { isVerified: true },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!user) {
       return sendError(res, 404, "USER_NOT_FOUND", "No account found for this email.");
@@ -169,4 +169,11 @@ exports.logout = (req, res) => {
     secure: process.env.NODE_ENV === "production",
   });
   return res.status(200).json({ success: true, message: "Logged out." });
+};
+
+exports.getMe = (req, res) => {
+  return res.status(200).json({
+    success: true,
+    user: { id: req.user._id, name: req.user.name, email: req.user.email },
+  });
 };
