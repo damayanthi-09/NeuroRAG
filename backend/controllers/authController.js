@@ -177,3 +177,162 @@ exports.getMe = (req, res) => {
     user: { id: req.user._id, name: req.user.name, email: req.user.email },
   });
 };
+const RESEND_COOLDOWN_SECONDS = 60;
+
+exports.resendOtp = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return sendError(res, 400, "MISSING_FIELDS", "Email is required.");
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const user = await User.findOne({ email: cleanEmail });
+
+    // Same reply whether or not the account exists, so emails can't be guessed
+    const okReply = {
+      success: true,
+      message: "If this account needs verification, a new OTP has been sent.",
+    };
+
+    if (!user || user.isVerified) {
+      return res.status(200).json(okReply);
+    }
+
+    const existing = await Otp.findOne({ email: cleanEmail, purpose: "signup" });
+    if (existing) {
+      const secondsSince = (Date.now() - existing.createdAt.getTime()) / 1000;
+      if (secondsSince < RESEND_COOLDOWN_SECONDS) {
+        const wait = Math.ceil(RESEND_COOLDOWN_SECONDS - secondsSince);
+        return sendError(res, 429, "RESEND_TOO_SOON", `Please wait ${wait} seconds before asking for a new OTP.`);
+      }
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const otpHash = await bcrypt.hash(otp, 10);
+
+    await Otp.deleteMany({ email: cleanEmail, purpose: "signup" });
+    await Otp.create({
+      email: cleanEmail,
+      otpHash,
+      purpose: "signup",
+      expiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
+    });
+
+    const showOtp = process.env.DEV_SHOW_OTP === "true";
+    if (showOtp) {
+      console.log(`[DEV] OTP for ${cleanEmail}: ${otp}`);
+    }
+
+    return res.status(200).json({ ...okReply, ...(showOtp && { devOtp: otp }) });
+  } catch (error) {
+    console.error("Resend OTP error:", error.message);
+    return sendError(res, 500, "SERVER_ERROR", "Something went wrong. Please try again.");
+  }
+};
+exports.forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return sendError(res, 400, "MISSING_FIELDS", "Email is required.");
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const user = await User.findOne({ email: cleanEmail });
+
+    // Same reply whether or not the account exists
+    const okReply = {
+      success: true,
+      message: "If an account exists for this email, a reset code has been sent.",
+    };
+
+    if (!user || !user.isVerified) {
+      return res.status(200).json(okReply);
+    }
+
+    const existing = await Otp.findOne({ email: cleanEmail, purpose: "reset" });
+    if (existing) {
+      const secondsSince = (Date.now() - existing.createdAt.getTime()) / 1000;
+      if (secondsSince < RESEND_COOLDOWN_SECONDS) {
+        const wait = Math.ceil(RESEND_COOLDOWN_SECONDS - secondsSince);
+        return sendError(res, 429, "RESEND_TOO_SOON", `Please wait ${wait} seconds before asking for a new code.`);
+      }
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const otpHash = await bcrypt.hash(otp, 10);
+
+    await Otp.deleteMany({ email: cleanEmail, purpose: "reset" });
+    await Otp.create({
+      email: cleanEmail,
+      otpHash,
+      purpose: "reset",
+      expiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
+    });
+
+    const showOtp = process.env.DEV_SHOW_OTP === "true";
+    if (showOtp) {
+      console.log(`[DEV] Reset code for ${cleanEmail}: ${otp}`);
+    }
+
+    return res.status(200).json({ ...okReply, ...(showOtp && { devOtp: otp }) });
+  } catch (error) {
+    console.error("Forgot password error:", error.message);
+    return sendError(res, 500, "SERVER_ERROR", "Something went wrong. Please try again.");
+  }
+};
+
+exports.resetPassword = async (req, res) => {
+  try {
+    const { email, otp, newPassword } = req.body;
+
+    if (!email || !otp || !newPassword) {
+      return sendError(res, 400, "MISSING_FIELDS", "Email, code and new password are required.");
+    }
+    if (newPassword.length < 8) {
+      return sendError(res, 400, "WEAK_PASSWORD", "Password must be at least 8 characters.");
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const record = await Otp.findOne({ email: cleanEmail, purpose: "reset" });
+
+    if (!record || record.expiresAt < new Date()) {
+      if (record) await record.deleteOne();
+      return sendError(res, 400, "OTP_EXPIRED", "Reset code has expired. Please request a new one.");
+    }
+
+    if (record.attempts >= MAX_OTP_ATTEMPTS) {
+      await record.deleteOne();
+      return sendError(res, 429, "TOO_MANY_ATTEMPTS", "Too many wrong attempts. Please request a new code.");
+    }
+
+    const isMatch = await bcrypt.compare(String(otp), record.otpHash);
+    if (!isMatch) {
+      record.attempts += 1;
+      await record.save();
+      return sendError(res, 400, "INVALID_OTP", "Incorrect code.");
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    const user = await User.findOneAndUpdate(
+      { email: cleanEmail },
+      { passwordHash },
+      { returnDocument: "after" }
+    );
+    if (!user) {
+      return sendError(res, 404, "USER_NOT_FOUND", "No account found for this email.");
+    }
+
+    await record.deleteOne();
+
+    return res.status(200).json({
+      success: true,
+      message: "Password updated. Please log in with your new password.",
+    });
+  } catch (error) {
+    console.error("Reset password error:", error.message);
+    return sendError(res, 500, "SERVER_ERROR", "Something went wrong. Please try again.");
+  }
+};
