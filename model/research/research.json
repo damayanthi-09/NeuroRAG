@@ -1,0 +1,395 @@
+{
+  "version": "v1",
+  "model_version": "v1",
+  "tabs": [
+    {
+      "id": "problem",
+      "title": "Problem",
+      "blocks": [
+        {
+          "type": "text",
+          "value": "NeuroRAG asks a narrow question: can EEG recorded while a person reads a sentence be matched to that sentence? An encoder maps the EEG signal into a sentence-embedding space, and we retrieve the closest sentences from a fixed bank of training sentences."
+        },
+        {
+          "type": "text",
+          "value": "Scope: the EEG comes from people reading known sentences on a screen. This platform does not read private thoughts, does not decode what a person is thinking, and is not a medical device."
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "title": "Data",
+      "blocks": [
+        {
+          "type": "text",
+          "value": "Dataset: ZuCo 1.0. Two reading tasks: SR (movie-review sentences) and NR (Wikipedia biography sentences). The original plan targeted 9 subjects; this model uses 3 (ZAB, ZDM, ZDN)."
+        },
+        {
+          "type": "text",
+          "value": "1,955 valid recordings (145 invalid recordings skipped), 700 unique sentences. Split BY SENTENCE: 50 test sentences (every recording of those sentences, from any subject, is kept out of training). Training uses 1,816 recordings of 650 unique sentences. The retrieval index holds the 650 training sentences only."
+        },
+        {
+          "type": "text",
+          "value": "Preprocessing: each recording is resampled to 512 samples and z-scored per channel (105 channels). Text targets are frozen BART-base mean-pooled encoder states (768-d). A sentence-ID split file and a 5-fold sentence-grouped assignment are included in the package."
+        }
+      ]
+    },
+    {
+      "id": "related",
+      "title": "Related work",
+      "blocks": [
+        {
+          "type": "text",
+          "value": "Collautti et al. (arXiv 2605.17503) retrieve sentences with an EEG encoder and generate answers with an LLM. They report a mean cosine similarity of 0.181 against 0.139 for a shuffled baseline, and name contrastive learning as future work."
+        },
+        {
+          "type": "text",
+          "value": "Jo et al. criticise EEG-to-text evaluations that do not test noise inputs: models can look good on noise or zero input. That is why we report shuffled, noise, zero and shuffled-label controls and a leave-one-subject-out test."
+        }
+      ]
+    },
+    {
+      "id": "tried",
+      "title": "What we tried",
+      "blocks": [
+        {
+          "type": "text",
+          "value": "Earlier attempts: a BiLSTM + BART-Large translator, a CNN-BiGRU-Attention-GRU model, and a Conformer + BART decoder. Problems seen: identical outputs for different inputs, overfitting, and incoherent text. We moved from generation to retrieval."
+        },
+        {
+          "type": "text",
+          "value": "In this stage we also tested Euclidean Alignment per subject (two regularisation settings), a cross-subject same-sentence contrastive term, and all-mpnet-base-v2 targets. None beat the current recipe (see Results); we report them as negative results."
+        }
+      ]
+    },
+    {
+      "id": "pipeline",
+      "title": "Pipeline and novelty",
+      "blocks": [
+        {
+          "type": "text",
+          "value": "Pipeline: EEG file (105 channels x T samples) -> resample to 512 + per-channel z-score -> small Conformer-style encoder (convolution + 2 transformer layers, 721,666 parameters) -> EEG embedding -> cosine search over the 650 training sentences, plus a domain head (movie review vs Wikipedia) with calibrated confidence."
+        },
+        {
+          "type": "text",
+          "value": "What we added (N1, N2, N6, N8): (1) contrastive InfoNCE alignment with soft targets and whitened text targets, where recordings of the same sentence count as positives; (2) a domain head with temperature calibration; (3) EEG augmentation (time shift, noise, channel dropout); (4) a 3-seed test-time ensemble, tested in a single run only (inconclusive)."
+        },
+        {
+          "type": "text",
+          "value": "Tested and not adopted: Euclidean Alignment, cross-subject contrastive loss, mpnet targets (statistically tied with the current recipe)."
+        }
+      ]
+    },
+    {
+      "id": "results",
+      "title": "Results",
+      "blocks": [
+        {
+          "type": "text",
+          "value": "Final model v1 = config F. Numbers below come from the package's metrics.json (one training run, seed 0, 50 held-out test sentences, 10% of training sentences held out to calibrate confidence). The ablation and controls use 3 seeds."
+        },
+        {
+          "type": "table",
+          "rows": [
+            [
+              "metric",
+              "value",
+              "chance / baseline"
+            ],
+            [
+              "Domain accuracy (seen subjects, 50 test sentences)",
+              "1.000",
+              "0.560 (majority)"
+            ],
+            [
+              "Within-domain Top-1",
+              "0.120",
+              "0.040"
+            ],
+            [
+              "Within-domain Top-5",
+              "0.300",
+              "0.200"
+            ],
+            [
+              "Within-domain MRR",
+              "0.234",
+              "0.152"
+            ],
+            [
+              "50-way Top-1 / Top-5 / Top-10",
+              "0.10 / 0.22 / 0.34",
+              "0.02 / 0.10 / 0.20"
+            ],
+            [
+              "50-way MRR",
+              "0.183",
+              "about 0.09"
+            ],
+            [
+              "Retrieved minus random similarity (BART cosine)",
+              "0.012",
+              "0"
+            ],
+            [
+              "Domain calibration ECE (raw -> calibrated)",
+              "0.001 -> 0.002",
+              "temperature 1.05"
+            ]
+          ]
+        },
+        {
+          "type": "text",
+          "value": "Within-domain retrieval beats chance: Top-1 0.133 vs 0.040 and MRR 0.272 vs 0.152 (3-seed means). With only 50 test sentences, one hit is 2 points, so treat differences of a few points as noise."
+        },
+        {
+          "type": "table",
+          "rows": [
+            [
+              "config",
+              "wd_top1",
+              "wd_top5",
+              "wd_mrr",
+              "ret_minus_random",
+              "dom_acc"
+            ],
+            [
+              "F. current best",
+              "0.133 ± 0.025",
+              "0.393 ± 0.052",
+              "0.272 ± 0.018",
+              "0.016 ± 0.001",
+              "1.000 ± 0.000"
+            ],
+            [
+              "G. F + Euclidean Alignment",
+              "0.060 ± 0.033",
+              "0.293 ± 0.009",
+              "0.196 ± 0.017",
+              "0.010 ± 0.000",
+              "1.000 ± 0.000"
+            ],
+            [
+              "G2. F + EA (eps 0.1)",
+              "0.087 ± 0.019",
+              "0.313 ± 0.009",
+              "0.212 ± 0.013",
+              "0.013 ± 0.005",
+              "1.000 ± 0.000"
+            ],
+            [
+              "H0. F + pair sampler only",
+              "0.087 ± 0.041",
+              "0.327 ± 0.019",
+              "0.223 ± 0.034",
+              "0.014 ± 0.001",
+              "1.000 ± 0.000"
+            ],
+            [
+              "H. F + cross-subject loss",
+              "0.087 ± 0.009",
+              "0.380 ± 0.028",
+              "0.242 ± 0.009",
+              "0.012 ± 0.000",
+              "1.000 ± 0.000"
+            ],
+            [
+              "I. H + mpnet targets",
+              "0.140 ± 0.028",
+              "0.360 ± 0.016",
+              "0.265 ± 0.017",
+              "0.003 ± 0.004",
+              "1.000 ± 0.000"
+            ],
+            [
+              "J. I + 3-seed ensemble",
+              "0.180 (single)",
+              "0.360 (single)",
+              "0.290 (single)",
+              "-0.004 (single)",
+              "1.000 (single)"
+            ]
+          ]
+        },
+        {
+          "type": "image",
+          "src": "figures/fig3_ablation.png",
+          "caption": "Within-domain MRR by configuration (3 seeds, dashed = chance)"
+        },
+        {
+          "type": "text",
+          "value": "Controls (3 seeds, one-sided paired Wilcoxon on per-query within-domain rank, Benjamini-Hochberg corrected): real EEG beats shuffled, noise and zero EEG. The shuffled-label control is near chance, but its p-value is only just below 0.05."
+        },
+        {
+          "type": "table",
+          "rows": [
+            [
+              "condition",
+              "wd_top1",
+              "wd_top5",
+              "wd_mrr",
+              "dom_acc",
+              "p (real > ctrl)",
+              "p BH-adj"
+            ],
+            [
+              "real EEG",
+              "0.133 ± 0.025",
+              "0.393 ± 0.052",
+              "0.272 ± 0.018",
+              "1.000 ± 0.000",
+              "",
+              ""
+            ],
+            [
+              "shuffled EEG (time-permuted)",
+              "0.047 ± 0.019",
+              "0.220 ± 0.016",
+              "0.163 ± 0.013",
+              "0.553 ± 0.009",
+              "0.0029",
+              "0.0115"
+            ],
+            [
+              "noise EEG N(0,1)",
+              "0.040 ± 0.016",
+              "0.200 ± 0.043",
+              "0.158 ± 0.018",
+              "0.580 ± 0.016",
+              "0.0058",
+              "0.0115"
+            ],
+            [
+              "zero EEG",
+              "0.040 ± 0.000",
+              "0.200 ± 0.000",
+              "0.152 ± 0.000",
+              "0.440 ± 0.000",
+              "0.0088",
+              "0.0117"
+            ],
+            [
+              "shuffled-label training (real test EEG)",
+              "0.060 ± 0.000",
+              "0.200 ± 0.033",
+              "0.171 ± 0.004",
+              "1.000 ± 0.000",
+              "0.0447",
+              "0.0447"
+            ],
+            [
+              "chance",
+              "0.040",
+              "0.200",
+              "0.152",
+              "0.560 (majority)",
+              "",
+              ""
+            ]
+          ]
+        },
+        {
+          "type": "image",
+          "src": "figures/fig4_real_vs_controls.png",
+          "caption": "Real EEG vs controls"
+        },
+        {
+          "type": "text",
+          "value": "Leave-one-subject-out: domain accuracy on an unseen subject is 0.583 (81/139) against a 0.540 majority baseline (binomial p = 0.1747), which is not significant. Within-domain retrieval for unseen subjects is close to chance."
+        },
+        {
+          "type": "table",
+          "rows": [
+            [
+              "held_out",
+              "n_test",
+              "majority",
+              "dom_acc",
+              "wd_top1",
+              "wd_top5",
+              "wd_mrr",
+              "wd_chance_mrr"
+            ],
+            [
+              "ZAB",
+              "47",
+              "0.553",
+              "0.730 ± 0.078",
+              "0.064 ± 0.035",
+              "0.270 ± 0.066",
+              "0.188 ± 0.045",
+              "0.16"
+            ],
+            [
+              "ZDM",
+              "48",
+              "0.562",
+              "0.562 ± 0.017",
+              "0.056 ± 0.010",
+              "0.208 ± 0.029",
+              "0.170 ± 0.005",
+              "0.157"
+            ],
+            [
+              "ZDN",
+              "44",
+              "0.5",
+              "0.447 ± 0.043",
+              "0.068 ± 0.019",
+              "0.235 ± 0.028",
+              "0.188 ± 0.010",
+              "0.168"
+            ]
+          ]
+        },
+        {
+          "type": "image",
+          "src": "figures/fig5_domain_loso.png",
+          "caption": "Domain accuracy: seen subjects vs unseen subject"
+        },
+        {
+          "type": "image",
+          "src": "figures/fig2_domain_confusion.png",
+          "caption": "Domain confusion matrix, seen subjects, 50 test sentences"
+        },
+        {
+          "type": "image",
+          "src": "figures/fig1_loss_curve.png",
+          "caption": "Training loss, config F"
+        },
+        {
+          "type": "text",
+          "value": "Limits: only 3 subjects; 50 test sentences; domain accuracy near 100% on seen subjects does not carry over to an unseen subject, so a new user's domain label and confidence are unreliable; SR and NR were recorded in separate sessions, so a session fingerprint cannot be fully ruled out; retrieved sentences are only slightly closer in meaning to the true sentence than random same-domain sentences. We do not claim the model decodes what a person read."
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "title": "Tools",
+      "blocks": [
+        {
+          "type": "text",
+          "value": "Python, PyTorch, Hugging Face Transformers (BART-base), Sentence-Transformers (mpnet, tested), FAISS, NumPy, SciPy, scikit-learn, Google Colab. Application: FastAPI, an LLM for grounded answers, React, Tailwind, Node, Express, MongoDB."
+        }
+      ]
+    },
+    {
+      "id": "team",
+      "title": "Team and ethics",
+      "blocks": [
+        {
+          "type": "text",
+          "value": "Team: Shrija (M1, Model Lead), Pranathi, Sahana Krithi and Damayanthi."
+        },
+        {
+          "type": "text",
+          "value": "Project roles: M1 Model Lead (training, ablations, controls, research content); M2 AI service (retrieval, LLM, API); M3 backend and database; M4 frontend and UX."
+        },
+        {
+          "type": "text",
+          "value": "Ethics and privacy: EEG is sensitive data. Uploaded signals are used only to produce a result for the user, and users can delete their data. Results say nothing about a person's health. This is a research prototype, not a medical device, and it does not read thoughts."
+        }
+      ]
+    }
+  ]
+}
