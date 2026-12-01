@@ -5,7 +5,7 @@ const fs = require("fs");
 const crypto = require("crypto");
 const { analyze } = require("../controllers/signalController");
 const { protect } = require("../middleware/authMiddleware");
-
+const { analyzeLimiter } = require("../middleware/rateLimiter");
 
 const uploadDir = path.join(__dirname, "..", "uploads");
 fs.mkdirSync(uploadDir, { recursive: true });
@@ -42,6 +42,6 @@ const handleUpload = (req, res, next) =>
 
 const router = express.Router();
 
-router.post("/analyze", protect, handleUpload, analyze);
+router.post("/analyze", protect, analyzeLimiter, handleUpload, analyze);
 
 module.exports = router;

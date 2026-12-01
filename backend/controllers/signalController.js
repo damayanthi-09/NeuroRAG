@@ -39,7 +39,8 @@ exports.analyze = async (req, res) => {
 
     const form = new FormData();
     form.append("file", new Blob([buffer]), req.file.originalname);
-    form.append("is_demo", req.body.isDemo === "true" ? "true" : "false");
+    const isSample = /^eeg_\d{3}\.(npy|csv)$/i.test(req.file.originalname);
+    form.append("is_demo", req.body.isDemo === "true" && isSample ? "true" : "false");
     form.append("k", "5");
 
     let ai;

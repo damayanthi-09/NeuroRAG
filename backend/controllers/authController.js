@@ -3,6 +3,7 @@ const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
 const User = require("../models/User");
 const Otp = require("../models/Otp");
+const { sendOtpEmail } = require("../utils/sendEmail");
 
 const OTP_EXPIRY_MINUTES = 5;
 const MAX_OTP_ATTEMPTS = 5;
@@ -10,6 +11,26 @@ const MAX_OTP_ATTEMPTS = 5;
 const sendError = (res, status, code, message) =>
   res.status(status).json({ success: false, code, message });
 
+const deliverOtp = async (email, otp, purpose) => {
+  let emailSent = false;
+
+  try {
+    await sendOtpEmail(email, otp, purpose);
+    emailSent = true;
+  } catch (error) {
+    console.error("Email send failed:", error.message);
+  }
+
+  if (process.env.DEV_SHOW_OTP === "true") {
+    return { devOtp: otp };
+  }
+
+  if (!emailSent) {
+    throw new Error("OTP email delivery failed");
+  }
+
+  return {};
+};
 exports.register = async (req, res) => {
   try {
     const { name, email, password } = req.body;
@@ -52,15 +73,12 @@ exports.register = async (req, res) => {
     });
 
     // DEV ONLY: show the OTP until email sending is added
-     const showOtp = process.env.DEV_SHOW_OTP === "true";
-    if (showOtp) {
-      console.log(`[DEV] OTP for ${cleanEmail}: ${otp}`);
-    }
+    const { devOtp } = await deliverOtp(cleanEmail, otp, "signup");
 
     return res.status(201).json({
       success: true,
       message: "Account created. Enter the OTP sent to your email to verify.",
-      ...(showOtp && { devOtp: otp }),
+      ...(devOtp && { devOtp }),
     });
   } catch (error) {
     console.error("Register error:", error.message);
@@ -220,12 +238,9 @@ exports.resendOtp = async (req, res) => {
       expiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
     });
 
-    const showOtp = process.env.DEV_SHOW_OTP === "true";
-    if (showOtp) {
-      console.log(`[DEV] OTP for ${cleanEmail}: ${otp}`);
-    }
+ const { devOtp } = await deliverOtp(cleanEmail, otp, "signup"); 
 
-    return res.status(200).json({ ...okReply, ...(showOtp && { devOtp: otp }) });
+    return res.status(200).json({ ...okReply, ...(devOtp && { devOtp }) });
   } catch (error) {
     console.error("Resend OTP error:", error.message);
     return sendError(res, 500, "SERVER_ERROR", "Something went wrong. Please try again.");
@@ -272,12 +287,9 @@ exports.forgotPassword = async (req, res) => {
       expiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
     });
 
-    const showOtp = process.env.DEV_SHOW_OTP === "true";
-    if (showOtp) {
-      console.log(`[DEV] Reset code for ${cleanEmail}: ${otp}`);
-    }
+    const { devOtp } = await deliverOtp(cleanEmail, otp, "reset");
 
-    return res.status(200).json({ ...okReply, ...(showOtp && { devOtp: otp }) });
+    return res.status(200).json({ ...okReply, ...(devOtp && { devOtp }) });
   } catch (error) {
     console.error("Forgot password error:", error.message);
     return sendError(res, 500, "SERVER_ERROR", "Something went wrong. Please try again.");

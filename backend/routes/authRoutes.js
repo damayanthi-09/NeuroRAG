@@ -1,3 +1,4 @@
+const { onlyStrings } = require("../middleware/validateBody");
 const express = require("express");
 const {
   register,
@@ -13,6 +14,7 @@ const { protect } = require("../middleware/authMiddleware");
 const { loginLimiter, otpLimiter } = require("../middleware/rateLimiter");
 
 const router = express.Router();
+router.use(onlyStrings("name", "email", "password", "newPassword"));
 
 router.post("/register", otpLimiter, register);
 router.post("/verify-otp", otpLimiter, verifyOtp);
