@@ -6,7 +6,13 @@ const cors = require("cors");
 const helmet = require("helmet");
 const cookieParser = require("cookie-parser");
 const signalRoutes = require("./routes/signalRoutes");
+const resultRoutes = require("./routes/resultRoutes");
+const researchRoutes = require("./routes/researchRoutes");
+const { researchDir } = require("./controllers/researchController");
+const accountRoutes = require("./routes/accountRoutes");
+
 require("dotenv").config();
+
 
 const app = express();
 
@@ -34,6 +40,15 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/signals", signalRoutes);
+app.use("/api", resultRoutes);
+app.use(
+  "/api/research-assets",
+  express.static(researchDir(), {
+    setHeaders: (res) => res.setHeader("Cross-Origin-Resource-Policy", "cross-origin"),
+  })
+);
+app.use("/api", researchRoutes);
+app.use("/api", accountRoutes);
 // Server
 
 const PORT = process.env.PORT || 5000;

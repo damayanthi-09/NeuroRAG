@@ -19,5 +19,6 @@ const loginLimiter = makeLimiter(10, "Too many login attempts. Please try again 
 
 // OTP, register and password reset routes: 20 requests per 15 minutes per IP
 const otpLimiter = makeLimiter(20, "Too many requests. Please try again in 15 minutes.");
+const askLimiter = makeLimiter(30, "Too many questions. Please try again in 15 minutes.");
 
-module.exports = { loginLimiter, otpLimiter };
+module.exports = { loginLimiter, otpLimiter, askLimiter };
