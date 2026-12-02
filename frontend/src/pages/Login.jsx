@@ -1,15 +1,12 @@
-
 import { useState } from 'react'
-import { Link, useNavigate, useLocation } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Brain, Leaf, Mail, Lock, ArrowRight } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import { loginUser } from '../api/auth'
 import { useAuth } from '../context/AuthContext'
-
 function Login() {
   const navigate = useNavigate()
-  const location = useLocation()
   const { setUser } = useAuth()
 
   const [email, setEmail] = useState('')
@@ -30,8 +27,7 @@ function Login() {
       setUser(result.user)
 toast.success('Welcome back to NeuroRAG!')
 
-const destination = location.state?.from?.pathname || '/dashboard'
-navigate(destination, { replace: true })
+navigate('/dashboard', { replace: true })
     } catch (error) {
       toast.error(
         error.response?.data?.message ||
