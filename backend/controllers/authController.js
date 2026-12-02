@@ -2,7 +2,7 @@ const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
 const User = require("../models/User");
-const Otp = require("../models/Otp");
+const Otp = require("../models/otp");
 const { sendOtpEmail } = require("../utils/sendEmail");
 
 const OTP_EXPIRY_MINUTES = 5;
