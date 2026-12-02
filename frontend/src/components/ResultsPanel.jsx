@@ -1,4 +1,4 @@
-
+import QuestionAnswer from './QuestionAnswer'
 function ResultsPanel({ result }) {
   if (!result) {
     return (
@@ -148,7 +148,9 @@ function ResultsPanel({ result }) {
             'This is an experimental EEG retrieval prototype. Results may be unreliable, particularly for unseen users.'}
         </p>
       </div>
-
+{result.resultId && (
+  <QuestionAnswer resultId={result.resultId} />
+)}
     </section>
   )
 }
