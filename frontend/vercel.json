@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://neurorag-backend-76oe.onrender.com/api/$1"
+    }
+  ]
+}

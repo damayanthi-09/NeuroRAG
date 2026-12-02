@@ -1,0 +1,22 @@
+
+@import "tailwindcss";
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: "Trebuchet MS", Arial, sans-serif;
+  background: #f5f1e8;
+  color: #34483b;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
