@@ -1,3 +1,4 @@
+require("dotenv").config();
 require("dns").setServers(["8.8.8.8", "8.8.4.4"]);
 const authRoutes = require("./routes/authRoutes");
 const connectDB = require("./config/db");
@@ -10,9 +11,6 @@ const resultRoutes = require("./routes/resultRoutes");
 const researchRoutes = require("./routes/researchRoutes");
 const { researchDir } = require("./controllers/researchController");
 const accountRoutes = require("./routes/accountRoutes");
-
-require("dotenv").config();
-
 
 const app = express();
 app.set("trust proxy", 1);

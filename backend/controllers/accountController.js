@@ -36,11 +36,11 @@ exports.deleteAccount = async (req, res) => {
     ]);
     await user.deleteOne();
 
-    res.clearCookie("token", {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-    });
+  res.clearCookie("token", {
+  httpOnly: true,
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+  secure: process.env.NODE_ENV === "production",
+});
 
     return res.status(200).json({
       success: true,
