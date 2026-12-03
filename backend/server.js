@@ -11,6 +11,7 @@ const resultRoutes = require("./routes/resultRoutes");
 const researchRoutes = require("./routes/researchRoutes");
 const { researchDir } = require("./controllers/researchController");
 const accountRoutes = require("./routes/accountRoutes");
+const questionRoutes = require("./routes/questionRoutes");
 
 const app = express();
 app.set("trust proxy", 1);
@@ -27,6 +28,7 @@ app.use(cors({
 app.use(express.json({ limit: "100kb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+
 
 // Health check API
 app.get("/api/health", (req, res) => {
@@ -48,7 +50,8 @@ app.use(
 );
 app.use("/api", researchRoutes);
 app.use("/api", accountRoutes);
-// Server
+app.use("/api", questionRoutes);
+
 
 
 // Server
