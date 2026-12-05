@@ -15,8 +15,8 @@ const deliverOtp = async (email, otp, purpose) => {
   let emailSent = false;
 
   try {
-    await sendOtpEmail(email, otp, purpose);
-    emailSent = true;
+    const sent = await sendOtpEmail(email, otp, purpose);
+     emailSent = sent;
   } catch (error) {
     console.error("Email send failed:", error.message);
   }
