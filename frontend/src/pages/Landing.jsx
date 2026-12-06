@@ -10,6 +10,7 @@ import {
   Leaf,
   Flower2,
   Sparkles,
+  Mail,
 } from 'lucide-react'
 
 const features = [
@@ -263,9 +264,47 @@ function Landing() {
                 care. Its results are limited by the model's
                 demonstrated capabilities.
               </p>
-            </div>
-          </div>
-        </section>
+              </div>
+              </div>
+              </section>
+              {/* Contact Admin */}
+<section className="bg-[#EBEEE5] px-6 py-20">
+  <div className="mx-auto max-w-4xl rounded-[2rem] border border-[#DCE0D3] bg-[#FBF9F3] px-8 py-12 text-center shadow-sm">
+
+    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#E3EBDD]">
+      <Mail size={30} className="text-[#607B61]" />
+    </div>
+
+    <h2 className="mt-6 text-3xl font-semibold text-[#405343]">
+      Interested in using NeuroRAG?
+    </h2>
+
+    <p className="mx-auto mt-4 max-w-xl leading-7 text-[#7C897B]">
+      Contact the administrator to request access to the NeuroRAG platform.
+      Our team will help you with the account creation process.
+    </p>
+
+    <p className="mt-5 text-sm text-[#718073]">
+      Official Email:
+      <a
+        href="mailto:neurorag1234@gmail.com"
+        className="ml-2 font-semibold text-[#607B61] hover:underline"
+      >
+        neurorag1234@gmail.com
+      </a>
+    </p>
+
+    <a
+  href="https://mail.google.com/mail/?view=cm&fs=1&to=neurorag1234@gmail.com"
+  target="_blank"
+  rel="noopener noreferrer"
+  className="mt-8 inline-flex items-center gap-3 rounded-full bg-[#607B61] px-8 py-4 font-semibold text-white shadow-md transition hover:-translate-y-1 hover:bg-[#49664F]"
+>
+  <Mail size={19} />
+  Contact Admin
+</a>
+  </div>
+</section>
       </main>
 
       {/* Footer */}
