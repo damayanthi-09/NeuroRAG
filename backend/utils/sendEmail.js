@@ -52,4 +52,3 @@ exports.sendOtpEmail = async (to, otp, purpose) => {
   console.log("OTP email accepted by Resend:", result.id);
   return result;
 };
-
