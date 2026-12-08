@@ -1,3 +1,4 @@
+
 import axios from 'axios'
 
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
@@ -14,3 +15,5 @@ export const api = axios.create({
 
 export const mockDelay = (ms = 1500) =>
   new Promise((resolve) => setTimeout(resolve, ms))
+
+

@@ -10,6 +10,7 @@ import History from './pages/History'
 import Research from './pages/Research'
 import MentalHealth from './pages/MentalHealth'
 import Settings from './pages/Settings'
+import { EEGProvider } from './context/EEGContext'
 import {
   BrowserRouter,
   Routes,
@@ -31,6 +32,7 @@ function PagePlaceholder({ title }) {
 function App() {
   return (
     <BrowserRouter>
+    <EEGProvider>
     <Toaster position="top-right" />
       <Routes>
         {/* Public pages */}
@@ -106,6 +108,7 @@ function App() {
         {/* Unknown routes */}
         <Route path="*" element={<PagePlaceholder title="404 — Page Not Found" />} />
       </Routes>
+      </EEGProvider>
     </BrowserRouter>
   )
 }

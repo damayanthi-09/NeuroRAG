@@ -13,19 +13,25 @@ import { analyzeSignal } from '../api/signals'
 import FileDropzone from '../components/FileDropzone'
 import SignalChart from '../components/SignalChart'
 import ResultsPanel from '../components/ResultsPanel'
-
+import { useEEG } from '../context/EEGContext'
 import { parseCsv } from '../utils/parseCsv'
 import { parseNpy } from '../utils/parseNpy'
 import { validateFile } from '../utils/validateFile'
 import { downsample } from '../utils/downsample'
 
 function Dashboard() {
-  const [selectedFile, setSelectedFile] = useState(null)
-  const [signal, setSignal] = useState(null)
-  const [preview, setPreview] = useState(null)
+  const {
+  selectedFile,
+  setSelectedFile,
+  signal,
+  setSignal,
+  preview,
+  setPreview,
+  result,
+  setResult
+} = useEEG()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [result, setResult] = useState(null)
   function handleFileSelect(file) {
     setSelectedFile(file)
     setSignal(null)
